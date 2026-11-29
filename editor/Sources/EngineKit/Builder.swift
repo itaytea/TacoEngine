@@ -127,10 +127,18 @@ public enum Builder {
             if !out.isEmpty { outputs.append(out) }
             lock.unlock()
         }
+        var compileDiags: [Diagnostic] = []
         for o in outputs {
             log += o
-            diags += parseDiagnostics(o)
+            compileDiags += parseDiagnostics(o)
         }
+        // Compiles run concurrently, so sort by file then line (original order breaks ties) for stable output
+        diags += compileDiags.enumerated().sorted { a, b in
+            let (fa, fb) = (a.element.file ?? "", b.element.file ?? "")
+            if fa != fb { return fa < fb }
+            let (la, lb) = (a.element.line ?? 0, b.element.line ?? 0)
+            return la != lb ? la < lb : a.offset < b.offset
+        }.map(\.element)
         guard ok else { return BuildResult(success: false, log: log, diagnostics: diags, rom: nil) }
 
         progress?("Linking…")
@@ -201,13 +209,20 @@ public enum Builder {
         return out
     }
 
+    /// 4-char uppercase alphanumeric game code from the project title ("TACO" if it has none), padded from "TACO"
+    static func gameCode(for title: String) -> String {
+        let valid = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+        let chars = title.uppercased().filter { valid.contains($0) }
+        return String((chars + "TACO").prefix(4))
+    }
+
     /// GBA header: title, game code, fixed byte, complement check
     static func fixHeader(_ url: URL, title: String) throws {
         var rom = [UInt8](try Data(contentsOf: url))
         if rom.count < 0xC0 { rom += [UInt8](repeating: 0, count: 0xC0 - rom.count) }
         let t = Array(title.uppercased().utf8.prefix(12))
         for i in 0..<12 { rom[0xA0 + i] = i < t.count ? t[i] : 0 }
-        for (i, b) in "GBAE00".utf8.enumerated() { rom[0xAC + i] = b }
+        for (i, b) in (gameCode(for: title) + "00").utf8.enumerated() { rom[0xAC + i] = b }
         rom[0xB2] = 0x96
         var chk = 0
         for i in 0xA0..<0xBD { chk -= Int(rom[i]) }
