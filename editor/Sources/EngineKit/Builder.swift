@@ -127,10 +127,18 @@ public enum Builder {
             if !out.isEmpty { outputs.append(out) }
             lock.unlock()
         }
+        var compileDiags: [Diagnostic] = []
         for o in outputs {
             log += o
-            diags += parseDiagnostics(o)
+            compileDiags += parseDiagnostics(o)
         }
+        // Compiles run concurrently, so sort by file then line (original order breaks ties) for stable output
+        diags += compileDiags.enumerated().sorted { a, b in
+            let (fa, fb) = (a.element.file ?? "", b.element.file ?? "")
+            if fa != fb { return fa < fb }
+            let (la, lb) = (a.element.line ?? 0, b.element.line ?? 0)
+            return la != lb ? la < lb : a.offset < b.offset
+        }.map(\.element)
         guard ok else { return BuildResult(success: false, log: log, diagnostics: diags, rom: nil) }
 
         progress?("Linking…")
