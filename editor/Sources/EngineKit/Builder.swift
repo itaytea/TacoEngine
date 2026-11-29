@@ -201,13 +201,20 @@ public enum Builder {
         return out
     }
 
+    /// 4-char uppercase alphanumeric game code from the project title ("TACO" if it has none), padded from "TACO"
+    static func gameCode(for title: String) -> String {
+        let valid = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+        let chars = title.uppercased().filter { valid.contains($0) }
+        return String((chars + "TACO").prefix(4))
+    }
+
     /// GBA header: title, game code, fixed byte, complement check
     static func fixHeader(_ url: URL, title: String) throws {
         var rom = [UInt8](try Data(contentsOf: url))
         if rom.count < 0xC0 { rom += [UInt8](repeating: 0, count: 0xC0 - rom.count) }
         let t = Array(title.uppercased().utf8.prefix(12))
         for i in 0..<12 { rom[0xA0 + i] = i < t.count ? t[i] : 0 }
-        for (i, b) in "GBAE00".utf8.enumerated() { rom[0xAC + i] = b }
+        for (i, b) in (gameCode(for: title) + "00").utf8.enumerated() { rom[0xAC + i] = b }
         rom[0xB2] = 0x96
         var chk = 0
         for i in 0xA0..<0xBD { chk -= Int(rom[i]) }
