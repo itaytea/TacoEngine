@@ -13,3 +13,4 @@ Taco Engine makes Game Boy Advance games. You build scenes in a Unity-style edit
 | [Assets](assets.md) | Sprites, tilesets, fonts, frames, and GBA limits |
 | [Building and command line](building.md) | How builds work, `gbaexport`, real hardware |
 | [How Taco Engine works](architecture.md) | Engine and editor internals, for contributors |
+| [The generated C ABI](generated-abi.md) | What `Codegen.swift` emits, how names become C symbols, limits shared with the engine |
