@@ -110,9 +110,13 @@ public enum Builder {
             }
             return Job(src: src, obj: obj.appendingPathComponent(name + ".o"))
         }
+        // Objects are only reusable if they were built with the same toolchain and flags
+        let stampURL = obj.appendingPathComponent("build.stamp")
+        let stamp = ([tool] + cflags).joined(separator: "\n")
+        let flagsChanged = (try? String(contentsOf: stampURL, encoding: .utf8)) != stamp
         let stale = jobs.filter { j in
             let o = mtime(j.obj)
-            return o < mtime(j.src) || o < newestHeader
+            return flagsChanged || o < mtime(j.src) || o < newestHeader
         }
         progress?("Compiling \(stale.count) file\(stale.count == 1 ? "" : "s")…")
 
@@ -132,6 +136,7 @@ public enum Builder {
             diags += parseDiagnostics(o)
         }
         guard ok else { return BuildResult(success: false, log: log, diagnostics: diags, rom: nil) }
+        try? stamp.write(to: stampURL, atomically: true, encoding: .utf8)
 
         progress?("Linking…")
         let elf = p.buildDir.appendingPathComponent("game.elf")
