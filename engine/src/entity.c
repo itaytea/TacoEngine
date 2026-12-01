@@ -176,6 +176,10 @@ static void contacts_forget(int index) {
 
 void set_parent(Entity *child, Entity *parent) {
     if (!child || parent == child) return;
+    // A parent that already hangs below child would make a loop, so leave things as they are
+    int depth = 0;
+    for (Entity *a = parent; a; a = a->parent)
+        if (a == child || ++depth > MAX_ENTITIES) return;
     child->parent = parent;
     if (parent) {
         child->localX = (s16)(FX_INT(child->x) - FX_INT(parent->x));
@@ -367,14 +371,17 @@ void entities_update(void) {
         Entity *e = &entities[i];
         if (e->alive && !e->dying && e->body && !e->paused) body_step(e);
     }
-    // Children without a body of their own move with their parent (parents first, so chains work)
-    for (int pass = 0; pass < 2; pass++)
+    // Children without a body of their own move with their parent. Repeat until nothing moves any
+    // more so chains of any depth settle, whatever order the slots are in (bounded by the slot count)
+    for (int pass = 0, moved = 1; moved && pass < MAX_ENTITIES; pass++) {
+        moved = 0;
         for (int i = 0; i < high; i++) {
             Entity *e = &entities[i];
             if (!e->alive || e->dying || !e->parent || e->body) continue;
-            e->x = e->parent->x + (e->localX << 8);
-            e->y = e->parent->y + (e->localY << 8);
+            fixed nx = e->parent->x + (e->localX << 8), ny = e->parent->y + (e->localY << 8);
+            if (nx != e->x || ny != e->y) { e->x = nx; e->y = ny; moved = 1; }
         }
+    }
     for (int i = 0; i < high; i++)
         if (entities[i].alive && !entities[i].paused) animate(&entities[i]);
     update_triggers();
