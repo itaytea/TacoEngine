@@ -176,6 +176,10 @@ static void contacts_forget(int index) {
 
 void set_parent(Entity *child, Entity *parent) {
     if (!child || parent == child) return;
+    // A parent that already hangs below child would make a loop, so leave things as they are
+    int depth = 0;
+    for (Entity *a = parent; a; a = a->parent)
+        if (a == child || ++depth > MAX_ENTITIES) return;
     child->parent = parent;
     if (parent) {
         child->localX = (s16)(FX_INT(child->x) - FX_INT(parent->x));
