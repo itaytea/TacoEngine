@@ -6,6 +6,10 @@ import Foundation
 public enum SoundConverter {
     public static let rate = 13379
 
+    /// Bump when the conversion logic changes so cached .raw files are rebuilt
+    static let converterVersion = 1
+    static var cacheParams: String { "rate=\(rate);version=\(converterVersion)" }
+
     public struct Converted: Sendable {
         public let name: String
         public let raw: URL        // build/sounds/<name>.raw
@@ -25,7 +29,9 @@ public enum SoundConverter {
         for s in p.sounds() {
             let src = p.url(s.path)
             let raw = dir.appendingPathComponent(cIdentifier(s.name) + ".raw")
+            let stamp = dir.appendingPathComponent(cIdentifier(s.name) + ".params")
             if let rawDate = modified(raw), let srcDate = modified(src), rawDate > srcDate,
+               (try? String(contentsOf: stamp, encoding: .utf8)) == cacheParams,
                let size = try? FileManager.default.attributesOfItem(atPath: raw.path)[.size] as? Int {
                 out.append(Converted(name: s.name, raw: raw, samples: size))
                 continue
@@ -49,6 +55,7 @@ public enum SoundConverter {
             var bytes = [UInt8](repeating: 0, count: max(1, pcm.count))
             for (i, v) in pcm.enumerated() { bytes[i] = UInt8(bitPattern: Int8(truncatingIfNeeded: Int(v) >> 8)) }
             try Data(bytes).write(to: raw)
+            try cacheParams.write(to: stamp, atomically: true, encoding: .utf8)
             try? FileManager.default.removeItem(at: wav)
             out.append(Converted(name: s.name, raw: raw, samples: bytes.count))
         }
