@@ -10,7 +10,7 @@ public struct Palette16 {
         var counts: [UInt16: Int] = [:]
         for img in images { for p in img.pixels where p.isOpaque { counts[p.rgb15, default: 0] += 1 } }
         if counts.count <= 15 {
-            colors = counts.keys.sorted { counts[$0]! > counts[$1]! }
+            colors = counts.keys.sorted { counts[$0]! != counts[$1]! ? counts[$0]! > counts[$1]! : $0 < $1 }
         } else {
             reduced = true
             colors = Palette16.medianCut(counts, target: 15)
@@ -42,7 +42,7 @@ public struct Palette16 {
     }
 
     static func medianCut(_ counts: [UInt16: Int], target: Int) -> [UInt16] {
-        var boxes: [[(UInt16, Int)]] = [counts.map { ($0.key, $0.value) }]
+        var boxes: [[(UInt16, Int)]] = [counts.keys.sorted().map { ($0, counts[$0]!) }]
         while boxes.count < target {
             // Split the box with the widest channel range (weighted by pixel count)
             var bestBox = -1, bestScore = 0, bestChannel = 0
@@ -59,7 +59,9 @@ public struct Palette16 {
             let ch = bestChannel
             let sorted = boxes[bestBox].sorted { a, b in
                 let ca = comps(a.0), cb = comps(b.0)
-                return (ch == 0 ? ca.0 : ch == 1 ? ca.1 : ca.2) < (ch == 0 ? cb.0 : ch == 1 ? cb.1 : cb.2)
+                let va = ch == 0 ? ca.0 : ch == 1 ? ca.1 : ca.2
+                let vb = ch == 0 ? cb.0 : ch == 1 ? cb.1 : cb.2
+                return va != vb ? va < vb : a.0 < b.0
             }
             let total = sorted.reduce(0) { $0 + $1.1 }
             var acc = 0, split = 1
