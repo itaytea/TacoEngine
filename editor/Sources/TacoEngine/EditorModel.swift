@@ -752,12 +752,29 @@ final class EditorModel: ObservableObject {
             for src in panel.urls {
                 let base = src.deletingPathExtension().lastPathComponent
                 let dir = assetFolder
-                let jsonPath = project.uniquePath(dir, base, asTileset ? ".tileset.json" : ".sprite.json")
-                let imageName = assetName(URL(fileURLWithPath: jsonPath)) + ".png"
+                let jsonPath = p.uniquePath(dir, base, asTileset ? ".tileset.json" : ".sprite.json")
+                let stem = assetName(URL(fileURLWithPath: jsonPath))
+                var imageName = stem + ".png"
+                var n = 0
+                while FileManager.default.fileExists(atPath: p.url(dir).appendingPathComponent(imageName).path) {
+                    n += 1
+                    imageName = "\(stem) \(n).png"
+                }
                 let dest = p.url(dir).appendingPathComponent(imageName)
                 try? FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try? FileManager.default.removeItem(at: dest)
-                try? FileManager.default.copyItem(at: src, to: dest)
+                if src.standardizedFileURL.resolvingSymlinksInPath() != dest.standardizedFileURL.resolvingSymlinksInPath() {
+                    let tmp = dest.deletingLastPathComponent().appendingPathComponent(".import-\(UUID().uuidString).tmp")
+                    do {
+                        try FileManager.default.copyItem(at: src, to: tmp)
+                        if FileManager.default.fileExists(atPath: dest.path) {
+                            _ = try FileManager.default.replaceItemAt(dest, withItemAt: tmp)
+                        } else {
+                            try FileManager.default.moveItem(at: tmp, to: dest)
+                        }
+                    } catch {
+                        try? FileManager.default.removeItem(at: tmp)
+                    }
+                }
                 if asTileset {
                     let t = TilesetAsset(guid: UUID(), image: imageName, tiles: [:])
                     p.tilesets[t.guid] = Stored(path: jsonPath, value: t)
