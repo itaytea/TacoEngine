@@ -752,8 +752,14 @@ final class EditorModel: ObservableObject {
             for src in panel.urls {
                 let base = src.deletingPathExtension().lastPathComponent
                 let dir = assetFolder
-                let jsonPath = project.uniquePath(dir, base, asTileset ? ".tileset.json" : ".sprite.json")
-                let imageName = assetName(URL(fileURLWithPath: jsonPath)) + ".png"
+                let jsonPath = p.uniquePath(dir, base, asTileset ? ".tileset.json" : ".sprite.json")
+                let stem = assetName(URL(fileURLWithPath: jsonPath))
+                var imageName = stem + ".png"
+                var n = 0
+                while FileManager.default.fileExists(atPath: p.url(dir).appendingPathComponent(imageName).path) {
+                    n += 1
+                    imageName = "\(stem) \(n).png"
+                }
                 let dest = p.url(dir).appendingPathComponent(imageName)
                 try? FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? FileManager.default.removeItem(at: dest)
