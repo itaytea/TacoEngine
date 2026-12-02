@@ -39,9 +39,10 @@ public enum SoundConverter {
             proc.standardError = pipe
             proc.standardOutput = pipe
             try proc.run()
+            let output = pipe.fileHandleForReading.readDataToEndOfFile()
             proc.waitUntilExit()
             guard proc.terminationStatus == 0, let data = try? Data(contentsOf: wav) else {
-                let msg = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+                let msg = String(data: output, encoding: .utf8) ?? ""
                 throw ConvertError(message: "Sound \(s.name): couldn't convert \((s.path as NSString).lastPathComponent). \(msg.trimmingCharacters(in: .whitespacesAndNewlines))")
             }
             let pcm = pcm16(fromWAV: data)
