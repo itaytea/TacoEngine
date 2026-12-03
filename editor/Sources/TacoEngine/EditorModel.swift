@@ -1221,6 +1221,15 @@ final class EditorModel: ObservableObject {
                     errorMessage = "\((newPath as NSString).lastPathComponent) already exists in that folder."
                     return false
                 }
+                // Refuse if the destination already holds a different image with the same name
+                if let image = assetImage(id), !image.contains("/") {
+                    let oldImgPath = project.url(oldDir + "/" + image).path, newImgPath = project.url(folder + "/" + image).path
+                    if fm.fileExists(atPath: oldImgPath) && fm.fileExists(atPath: newImgPath)
+                        && !fm.contentsEqual(atPath: oldImgPath, andPath: newImgPath) {
+                        errorMessage = "\(image) already exists in that folder with different contents."
+                        return false
+                    }
+                }
                 try fm.moveItem(at: project.url(path), to: project.url(newPath))
                 // Bring the image along (copy it if another asset in the old folder still uses it)
                 if let image = assetImage(id), !image.contains("/") {
