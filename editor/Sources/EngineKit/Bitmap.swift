@@ -59,6 +59,18 @@ public struct Bitmap: Sendable, Hashable {
         }
     }
 
+    public static func == (a: Bitmap, b: Bitmap) -> Bool {
+        guard a.width == b.width, a.height == b.height, a.pixels.count == b.pixels.count else { return false }
+        // Copies of the same bitmap share array storage; skip the element-wise compare.
+        let shared = a.pixels.withUnsafeBufferPointer { pa in
+            b.pixels.withUnsafeBufferPointer { pb in
+                pa.baseAddress == pb.baseAddress && pa.count == pb.count
+            }
+        }
+        if shared { return true }
+        return a.pixels == b.pixels
+    }
+
     // MARK: IO
 
     public static func load(_ url: URL) throws -> Bitmap {
