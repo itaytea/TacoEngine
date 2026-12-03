@@ -393,9 +393,8 @@ final class EditorModel: ObservableObject {
     }
 
     private func stampScripts() {
-        guard let dir = project?.scriptsDir else { return }
-        let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        scriptStamp = Dictionary(uniqueKeysWithValues: files.filter { $0.pathExtension == "c" }.map {
+        guard let project else { return }
+        scriptStamp = Dictionary(uniqueKeysWithValues: project.scriptFiles().filter { $0.pathExtension == "c" }.map {
             ($0.path, (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast)
         })
     }
