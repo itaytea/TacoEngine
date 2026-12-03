@@ -43,6 +43,34 @@ public struct Bitmap: Sendable, Hashable {
         set { if x >= 0 && y >= 0 && x < width && y < height { pixels[y * width + x] = newValue } }
     }
 
+    // MARK: Hashing
+
+    /// Hashes size plus a small strided sample of pixels (at most 64) so cache lookups stay cheap.
+    /// Equal bitmaps have equal sizes and pixels, so they always produce the same sample.
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(width)
+        hasher.combine(height)
+        let n = pixels.count
+        hasher.combine(n)
+        guard n > 0 else { return }
+        let step = max(1, (n + 63) / 64)
+        for i in stride(from: 0, to: n, by: step) {
+            hasher.combine(pixels[i])
+        }
+    }
+
+    public static func == (a: Bitmap, b: Bitmap) -> Bool {
+        guard a.width == b.width, a.height == b.height, a.pixels.count == b.pixels.count else { return false }
+        // Copies of the same bitmap share array storage; skip the element-wise compare.
+        let shared = a.pixels.withUnsafeBufferPointer { pa in
+            b.pixels.withUnsafeBufferPointer { pb in
+                pa.baseAddress == pb.baseAddress && pa.count == pb.count
+            }
+        }
+        if shared { return true }
+        return a.pixels == b.pixels
+    }
+
     // MARK: IO
 
     public static func load(_ url: URL) throws -> Bitmap {
