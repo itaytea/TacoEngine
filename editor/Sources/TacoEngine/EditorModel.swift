@@ -1235,7 +1235,11 @@ final class EditorModel: ObservableObject {
                 if let image = assetImage(id), !image.contains("/") {
                     let oldImg = project.url(oldDir + "/" + image), newImg = project.url(folder + "/" + image)
                     if fm.fileExists(atPath: oldImg.path) && !fm.fileExists(atPath: newImg.path) {
-                        let shared = (project.sprites.values.map { ($0.path, $0.value.image) } + project.tilesets.values.map { ($0.path, $0.value.image) })
+                        let users: [(String, String?)] = project.sprites.values.map { ($0.path, $0.value.image as String?) }
+                            + project.tilesets.values.map { ($0.path, $0.value.image as String?) }
+                            + project.fonts.values.map { ($0.path, $0.value.image as String?) }
+                            + project.textboxes.values.map { ($0.path, $0.value.frameImage as String?) }
+                        let shared = users
                             .contains { $0.0 != path && ($0.0 as NSString).deletingLastPathComponent == oldDir && $0.1 == image }
                         if shared { try fm.copyItem(at: oldImg, to: newImg) } else { try fm.moveItem(at: oldImg, to: newImg) }
                     }
