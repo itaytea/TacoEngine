@@ -1221,12 +1221,25 @@ final class EditorModel: ObservableObject {
                     errorMessage = "\((newPath as NSString).lastPathComponent) already exists in that folder."
                     return false
                 }
+                // Refuse if the destination already holds a different image with the same name
+                if let image = assetImage(id), !image.contains("/") {
+                    let oldImgPath = project.url(oldDir + "/" + image).path, newImgPath = project.url(folder + "/" + image).path
+                    if fm.fileExists(atPath: oldImgPath) && fm.fileExists(atPath: newImgPath)
+                        && !fm.contentsEqual(atPath: oldImgPath, andPath: newImgPath) {
+                        errorMessage = "\(image) already exists in that folder with different contents."
+                        return false
+                    }
+                }
                 try fm.moveItem(at: project.url(path), to: project.url(newPath))
                 // Bring the image along (copy it if another asset in the old folder still uses it)
                 if let image = assetImage(id), !image.contains("/") {
                     let oldImg = project.url(oldDir + "/" + image), newImg = project.url(folder + "/" + image)
                     if fm.fileExists(atPath: oldImg.path) && !fm.fileExists(atPath: newImg.path) {
-                        let shared = (project.sprites.values.map { ($0.path, $0.value.image) } + project.tilesets.values.map { ($0.path, $0.value.image) })
+                        let users: [(String, String?)] = project.sprites.values.map { ($0.path, $0.value.image as String?) }
+                            + project.tilesets.values.map { ($0.path, $0.value.image as String?) }
+                            + project.fonts.values.map { ($0.path, $0.value.image as String?) }
+                            + project.textboxes.values.map { ($0.path, $0.value.frameImage as String?) }
+                        let shared = users
                             .contains { $0.0 != path && ($0.0 as NSString).deletingLastPathComponent == oldDir && $0.1 == image }
                         if shared { try fm.copyItem(at: oldImg, to: newImg) } else { try fm.moveItem(at: oldImg, to: newImg) }
                     }
