@@ -197,7 +197,6 @@ final class EditorModel: ObservableObject {
     /// The window's undo manager (set by MainView): Edit ▸ Undo / Redo, ⌘Z / ⇧⌘Z, shared with text fields
     weak var undoManager: UndoManager?
     private var scriptStamp: [String: Date] = [:]
-    private var timer: Timer?
 
     static let lastProjectKey = "lastGBAProject"
 
@@ -205,10 +204,6 @@ final class EditorModel: ObservableObject {
         // Projects opened before (most recent first); the launcher shows them
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.refreshFromDisk() }
-        }
-        // Scripts are edited in an external editor: re-parse them when they change
-        timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.checkScripts() }
         }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             guard let self else { return e }
@@ -393,9 +388,8 @@ final class EditorModel: ObservableObject {
     }
 
     private func stampScripts() {
-        guard let dir = project?.scriptsDir else { return }
-        let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        scriptStamp = Dictionary(uniqueKeysWithValues: files.filter { $0.pathExtension == "c" }.map {
+        guard let project else { return }
+        scriptStamp = Dictionary(uniqueKeysWithValues: project.scriptFiles().filter { $0.pathExtension == "c" }.map {
             ($0.path, (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast)
         })
     }
